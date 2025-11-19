@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="zh-TW">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>垃圾清理挑戰</title>
+  <script src="/_sdk/element_sdk.js"></script>
+  <style>
+    body {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Arial', 'Microsoft JhengHei', sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    html {
+      height: 100%;
+    }
+
+    .game-container {
+      width: 90%;
+      max-width: 800px;
+      height: 90%;
+      background: rgba(255, 255, 255, 0.95);
+      border-radius: 20px;
+      padding: 30px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .game-header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .game-title {
+      font-size: 36px;
+      font-weight: bold;
+      color: #667eea;
+      margin: 0 0 10px 0;
+    }
+
+    .game-stats {
+      display: flex;
+      justify-content: space-around;
+      margin-bottom: 20px;
+      gap: 15px;
+    }
+
+    .stat-box {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      padding: 15px 25px;
+      border-radius: 12px;
+      flex: 1;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 14px;
+      opacity: 0.9;
+      margin-bottom: 5px;
+    }
+
+    .stat-value {
+      font-size: 28px;
+      font-weight: bold;
+    }
+
+    .game-area {
+      flex: 1;
+      background: #f0f4f8;
+      border-radius: 15px;
+      position: relative;
+      overflow: hidden;
+      border: 3px solid #667eea;
+    }
+
+    .trash-item {
+      position: absolute;
+      font-size: 40px;
+      cursor: pointer;
+      transition: transform 0.2s;
+      user-select: none;
+    }
+
+    .trash-item:hover {
+      transform: scale(1.2);
+    }
+
+    .trash-item:active {
+      transform: scale(0.9);
+    }
+
+    .start-screen, .end-screen {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(255, 255, 255, 0.98);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      border-radius: 15px;
+      z-index: 10;
+    }
+
+    .start-button, .restart-button {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      border: none;
+      padding: 18px 50px;
+      font-size: 24px;
+      border-radius: 50px;
+      cursor: pointer;
+      font-weight: bold;
+      box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+      transition: all 0.3s;
+    }
+
+    .start-button:hover, .restart-button:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 12px 30px rgba(102, 126, 234, 0.6);
+    }
+
+    .start-button:active, .restart-button:active {
+      transform: translateY(0);
+    }
+
+    .end-message {
+      font-size: 32px;
+      font-weight: bold;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+
+    .win-message {
+      color: #10b981;
+    }
+
+    .lose-message {
+      color: #ef4444;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .collect-animation {
+      animation: collect 0.5s ease-out;
+    }
+
+    @keyframes collect {
+      0% {
+        transform: scale(1) rotate(0deg);
+        opacity: 1;
+      }
+      100% {
+        transform: scale(2) rotate(360deg);
+        opacity: 0;
+      }
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+  <script src="https://cdn.tailwindcss.com" type="text/javascript"></script>
+ </head>
+ <body>
+  <div class="game-container">
+   <header class="game-header">
+    <h1 class="game-title" id="gameTitle">🗑️ 垃圾清理挑戰</h1>
+   </header>
+   <div class="game-stats">
+    <div class="stat-box">
+     <div class="stat-label">
+      剩餘時間
+     </div>
+     <div class="stat-value" id="timeLeft">
+      30
+     </div>
+    </div>
+    <div class="stat-box">
+     <div class="stat-label">
+      剩餘垃圾
+     </div>
+     <div class="stat-value" id="trashLeft">
+      10
+     </div>
+    </div>
+    <div class="stat-box">
+     <div class="stat-label">
+      分數
+     </div>
+     <div class="stat-value" id="score">
+      0
+     </div>
+    </div>
+   </div>
+   <div class="game-area" id="gameArea">
+    <div class="start-screen" id="startScreen"><button class="start-button" id="startButton">開始遊戲</button>
+    </div>
+    <div class="end-screen hidden" id="endScreen">
+     <div class="end-message" id="endMessage"></div><button class="restart-button" id="restartButton">再玩一次</button>
+    </div>
+   </div>
+  </div>
+  <script>
+    const defaultConfig = {
+      background_color: "#667eea",
+      surface_color: "#f0f4f8",
+      text_color: "#667eea",
+      primary_action_color: "#667eea",
+      secondary_action_color: "#764ba2",
+      font_family: "Arial",
+      font_size: 16,
+      game_title: "🗑️ 垃圾清理挑戰",
+      start_button_text: "開始遊戲",
+      win_message: "🎉 太棒了！你清理完所有垃圾！",
+      lose_message: "⏰ 時間到！再試一次吧！"
+    };
+
+    let config = { ...defaultConfig };
+    let gameState = {
+      timeLeft: 30,
+      totalTrash: 10,
+      collectedTrash: 0,
+      score: 0,
+      gameActive: false,
+      timerInterval: null
+    };
+
+    const trashEmojis = ['🗑️', '🍕', '🍔', '🥤', '🍟', '🧃', '🍿', '🎪', '📦', '🥡'];
+
+    async function onConfigChange(newConfig) {
+      config = { ...newConfig };
+      
+      const customFont = config.font_family || defaultConfig.font_family;
+      const baseSize = config.font_size || defaultConfig.font_size;
+      const baseFontStack = 'Arial, Microsoft JhengHei, sans-serif';
+
+      document.body.style.background = `linear-gradient(135deg, ${config.background_color || defaultConfig.background_color} 0%, ${config.secondary_action_color || defaultConfig.secondary_action_color} 100%)`;
+      
+      document.getElementById('gameTitle').textContent = config.game_title || defaultConfig.game_title;
+      document.getElementById('gameTitle').style.color = config.text_color || defaultConfig.text_color;
+      document.getElementById('gameTitle').style.fontFamily = `${customFont}, ${baseFontStack}`;
+      document.getElementById('gameTitle').style.fontSize = `${baseSize * 2.25}px`;
+
+      const startButton = document.getElementById('startButton');
+      startButton.textContent = config.start_button_text || defaultConfig.start_button_text;
+      startButton.style.background = `linear-gradient(135deg, ${config.primary_action_color || defaultConfig.primary_action_color}, ${config.secondary_action_color || defaultConfig.secondary_action_color})`;
+      startButton.style.fontFamily = `${customFont}, ${baseFontStack}`;
+      startButton.style.fontSize = `${baseSize * 1.5}px`;
+
+      const restartButton = document.getElementById('restartButton');
+      restartButton.style.background = `linear-gradient(135deg, ${config.primary_action_color || defaultConfig.primary_action_color}, ${config.secondary_action_color || defaultConfig.secondary_action_color})`;
+      restartButton.style.fontFamily = `${customFont}, ${baseFontStack}`;
+      restartButton.style.fontSize = `${baseSize * 1.5}px`;
+
+      const gameArea = document.getElementById('gameArea');
+      gameArea.style.background = config.surface_color || defaultConfig.surface_color;
+      gameArea.style.borderColor = config.primary_action_color || defaultConfig.primary_action_color;
+
+      const statBoxes = document.querySelectorAll('.stat-box');
+      statBoxes.forEach(box => {
+        box.style.background = `linear-gradient(135deg, ${config.primary_action_color || defaultConfig.primary_action_color}, ${config.secondary_action_color || defaultConfig.secondary_action_color})`;
+        const label = box.querySelector('.stat-label');
+        const value = box.querySelector('.stat-value');
+        if (label) {
+          label.style.fontFamily = `${customFont}, ${baseFontStack}`;
+          label.style.fontSize = `${baseSize * 0.875}px`;
+        }
+        if (value) {
+          value.style.fontFamily = `${customFont}, ${baseFontStack}`;
+          value.style.fontSize = `${baseSize * 1.75}px`;
+        }
+      });
+
+      const endMessage = document.getElementById('endMessage');
+      endMessage.style.fontFamily = `${customFont}, ${baseFontStack}`;
+      endMessage.style.fontSize = `${baseSize * 2}px`;
+    }
+
+    function startGame() {
+      gameState = {
+        timeLeft: 30,
+        totalTrash: 10,
+        collectedTrash: 0,
+        score: 0,
+        gameActive: true,
+        timerInterval: null
+      };
+
+      document.getElementById('startScreen').classList.add('hidden');
+      document.getElementById('endScreen').classList.add('hidden');
+      
+      updateStats();
+      spawnTrash();
+      startTimer();
+    }
+
+    function spawnTrash() {
+      const gameArea = document.getElementById('gameArea');
+      const existingTrash = gameArea.querySelectorAll('.trash-item');
+      existingTrash.forEach(item => item.remove());
+
+      for (let i = 0; i < gameState.totalTrash; i++) {
+        const trash = document.createElement('div');
+        trash.className = 'trash-item';
+        trash.textContent = trashEmojis[Math.floor(Math.random() * trashEmojis.length)];
+        trash.style.left = `${Math.random() * 85}%`;
+        trash.style.top = `${Math.random() * 85}%`;
+        trash.onclick = () => collectTrash(trash);
+        gameArea.appendChild(trash);
+      }
+    }
+
+    function collectTrash(trashElement) {
+      if (!gameState.gameActive) return;
+
+      trashElement.classList.add('collect-animation');
+      setTimeout(() => trashElement.remove(), 500);
+
+      gameState.collectedTrash++;
+      gameState.score += 10;
+      updateStats();
+
+      if (gameState.collectedTrash >= gameState.totalTrash) {
+        endGame(true);
+      }
+    }
+
+    function startTimer() {
+      gameState.timerInterval = setInterval(() => {
+        gameState.timeLeft--;
+        updateStats();
+
+        if (gameState.timeLeft <= 0) {
+          endGame(false);
+        }
+      }, 1000);
+    }
+
+    function updateStats() {
+      document.getElementById('timeLeft').textContent = gameState.timeLeft;
+      document.getElementById('trashLeft').textContent = gameState.totalTrash - gameState.collectedTrash;
+      document.getElementById('score').textContent = gameState.score;
+    }
+
+    function endGame(won) {
+      gameState.gameActive = false;
+      clearInterval(gameState.timerInterval);
+
+      const endScreen = document.getElementById('endScreen');
+      const endMessage = document.getElementById('endMessage');
+      
+      if (won) {
+        endMessage.textContent = config.win_message || defaultConfig.win_message;
+        endMessage.className = 'end-message win-message';
+      } else {
+        endMessage.textContent = config.lose_message || defaultConfig.lose_message;
+        endMessage.className = 'end-message lose-message';
+      }
+
+      endScreen.classList.remove('hidden');
+    }
+
+    document.getElementById('startButton').addEventListener('click', startGame);
+    document.getElementById('restartButton').addEventListener('click', startGame);
+
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities: (config) => ({
+          recolorables: [
+            {
+              get: () => config.background_color || defaultConfig.background_color,
+              set: (value) => {
+                config.background_color = value;
+                window.elementSdk.setConfig({ background_color: value });
+              }
+            },
+            {
+              get: () => config.surface_color || defaultConfig.surface_color,
+              set: (value) => {
+                config.surface_color = value;
+                window.elementSdk.setConfig({ surface_color: value });
+              }
+            },
+            {
+              get: () => config.text_color || defaultConfig.text_color,
+              set: (value) => {
+                config.text_color = value;
+                window.elementSdk.setConfig({ text_color: value });
+              }
+            },
+            {
+              get: () => config.primary_action_color || defaultConfig.primary_action_color,
+              set: (value) => {
+                config.primary_action_color = value;
+                window.elementSdk.setConfig({ primary_action_color: value });
+              }
+            },
+            {
+              get: () => config.secondary_action_color || defaultConfig.secondary_action_color,
+              set: (value) => {
+                config.secondary_action_color = value;
+                window.elementSdk.setConfig({ secondary_action_color: value });
+              }
+            }
+          ],
+          borderables: [],
+          fontEditable: {
+            get: () => config.font_family || defaultConfig.font_family,
+            set: (value) => {
+              config.font_family = value;
+              window.elementSdk.setConfig({ font_family: value });
+            }
+          },
+          fontSizeable: {
+            get: () => config.font_size || defaultConfig.font_size,
+            set: (value) => {
+              config.font_size = value;
+              window.elementSdk.setConfig({ font_size: value });
+            }
+          }
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ["game_title", config.game_title || defaultConfig.game_title],
+          ["start_button_text", config.start_button_text || defaultConfig.start_button_text],
+          ["win_message", config.win_message || defaultConfig.win_message],
+          ["lose_message", config.lose_message || defaultConfig.lose_message]
+        ])
+      });
+    }
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9a0ddcdb24dc4a30',t:'MTc2MzUzNTk2NC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
